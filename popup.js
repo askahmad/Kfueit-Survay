@@ -4,6 +4,7 @@ const contextText = document.getElementById('contextText');
 const progressCount = document.getElementById('progressCount');
 const progressBar = document.getElementById('progressBar');
 const statusText = document.getElementById('statusText');
+const historyText = document.getElementById('historyText');
 const errorBox = document.getElementById('errorBox');
 const errorText = document.getElementById('errorText');
 const clearErrorBtn = document.getElementById('clearErrorBtn');
@@ -101,6 +102,12 @@ function renderState(state, pageContext = 'other') {
   }
 
   statusText.textContent = state.statusMessage || 'Ready';
+  if (state.lastRunSummary) {
+    historyText.textContent = state.lastRunSummary;
+    historyText.classList.remove('hidden');
+  } else {
+    historyText.classList.add('hidden');
+  }
 
   // Buttons
   const running = Boolean(state.isRunning);

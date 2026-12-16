@@ -116,6 +116,22 @@
     return window.location.pathname.includes(DASHBOARD_PATH);
   }
 
+  function isLoginPage() {
+    return (
+      window.location.pathname.includes('/login') ||
+      Boolean(document.querySelector('input[type="password"]'))
+    );
+  }
+
+  function formatTimestamp() {
+    return new Date().toLocaleString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit'
+    });
+  }
+
   function pickFeedback() {
     const idx = Math.floor(Math.random() * FEEDBACK_POOL.length);
     return FEEDBACK_POOL[idx];
@@ -324,9 +340,9 @@
   }
 
   // --- Dashboard Table Parser ---
-  function parseDashboardSurveys() {
+  function parseDashboardSurveys(skippedKeys = []) {
     const tables = Array.from(document.querySelectorAll('table'));
-    if (tables.length === 0) return { found: false, rows: [], total: 0, completed: 0, pending: [] };
+    if (tables.length === 0) return { found: false, table: null, rows: [], total: 0, completed: 0, pending: [] };
 
     let targetTable = tables[0];
     let bestScore = -1;
@@ -410,20 +426,162 @@
         isCompleted: statusText === 'yes',
         actionEl,
         href: absoluteHref || href,
-        rowKey
+        rowKey,
+        tr,
+        actionCell: actionEl ? actionEl.closest('td') : cells[cells.length - 1]
       });
     });
 
+    const skippedSet = new Set(Array.isArray(skippedKeys) ? skippedKeys : []);
     const completed = parsedRows.filter((r) => r.isCompleted).length;
-    const pending = parsedRows.filter((r) => !r.isCompleted && r.actionEl);
+    const allPending = parsedRows.filter((r) => !r.isCompleted && r.actionEl);
+    const pending = allPending.filter((r) => !skippedSet.has(r.rowKey));
 
     return {
       found: parsedRows.length > 0,
+      table: targetTable,
       rows: parsedRows,
       total: parsedRows.length,
       completed,
+      skippedCount: allPending.length - pending.length,
       pending
     };
+  }
+
+  // --- Dashboard Inline Action Bar & Per-Row Skip Checkboxes ---
+  async function enhanceDashboardUI() {
+    if (!isDashboardPage()) return;
+    const state = await getStorage(['isRunning', 'skippedKeys']);
+    const skippedSet = new Set(Array.isArray(state.skippedKeys) ? state.skippedKeys : []);
+    const parsed = parseDashboardSurveys(state.skippedKeys);
+    if (!parsed.found || !parsed.table) return;
+
+    // 1. Inject inline toolbar above table once
+    let barHost = document.getElementById('kfueit-dashboard-bar-host');
+    if (!barHost) {
+      barHost = document.createElement('div');
+      barHost.id = 'kfueit-dashboard-bar-host';
+      barHost.style.cssText = 'margin: 0 0 12px 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;';
+      const shadow = barHost.attachShadow({ mode: 'open' });
+      shadow.innerHTML = `
+        <style>
+          .bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            background: #0f172a;
+            color: #f8fafc;
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            border-radius: 12px;
+            padding: 10px 14px;
+            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+          }
+          .info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 13px;
+            font-weight: 600;
+          }
+          .pill {
+            background: rgba(16, 185, 129, 0.16);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.35);
+            padding: 2px 9px;
+            border-radius: 999px;
+            font-size: 11.5px;
+          }
+          .btns {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+          }
+          .btn {
+            border: none;
+            border-radius: 8px;
+            padding: 7px 14px;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: filter 0.15s ease;
+          }
+          .btn:hover { filter: brightness(1.08); }
+          .btn-start {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: #ffffff;
+          }
+          .btn-stop {
+            background: rgba(239, 68, 68, 0.22);
+            color: #fecaca;
+            border: 1px solid rgba(239, 68, 68, 0.45);
+          }
+          .hidden { display: none; }
+        </style>
+        <div class="bar">
+          <div class="info">
+            <span>KFUEIT Survey Auto-Completer</span>
+            <span class="pill" id="barCount">0 pending</span>
+          </div>
+          <div class="btns">
+            <button class="btn btn-start" id="barStartBtn" type="button">⚡ Auto-Complete Pending</button>
+            <button class="btn btn-stop hidden" id="barStopBtn" type="button">Stop</button>
+          </div>
+        </div>
+      `;
+
+      shadow.getElementById('barStartBtn').addEventListener('click', async () => {
+        await chrome.runtime.sendMessage({ type: 'START_BATCH' });
+      });
+
+      shadow.getElementById('barStopBtn').addEventListener('click', async () => {
+        if (activeAbortController) activeAbortController.abort();
+        await chrome.runtime.sendMessage({ type: 'STOP_AUTOMATION' });
+      });
+
+      parsed.table.parentNode.insertBefore(barHost, parsed.table);
+    }
+
+    const shadow = barHost.shadowRoot;
+    const countEl = shadow.getElementById('barCount');
+    const startBtn = shadow.getElementById('barStartBtn');
+    const stopBtn = shadow.getElementById('barStopBtn');
+    const skipNote = parsed.skippedCount > 0 ? ` (${parsed.skippedCount} skipped)` : '';
+    countEl.textContent = `${parsed.pending.length} pending${skipNote}`;
+    startBtn.classList.toggle('hidden', Boolean(state.isRunning) || parsed.pending.length === 0);
+    stopBtn.classList.toggle('hidden', !state.isRunning);
+
+    // 2. Inject Skip checkbox on each pending row
+    parsed.rows.forEach((row) => {
+      if (row.isCompleted || !row.actionCell) return;
+      if (row.actionCell.querySelector('.kfueit-skip-wrap')) return;
+
+      const wrap = document.createElement('label');
+      wrap.className = 'kfueit-skip-wrap';
+      wrap.style.cssText = 'display:inline-flex;align-items:center;gap:4px;margin-left:8px;font-size:12px;color:#64748b;cursor:pointer;user-select:none;';
+
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = skippedSet.has(row.rowKey);
+      cb.title = 'Skip this survey during batch auto-complete';
+      cb.style.cssText = 'cursor:pointer;accent-color:#10b981;';
+
+      cb.addEventListener('change', async () => {
+        const cur = await getStorage(['skippedKeys']);
+        const nextSet = new Set(Array.isArray(cur.skippedKeys) ? cur.skippedKeys : []);
+        if (cb.checked) nextSet.add(row.rowKey);
+        else nextSet.delete(row.rowKey);
+        await setStorage({ skippedKeys: Array.from(nextSet) });
+        enhanceDashboardUI();
+      });
+
+      const txt = document.createElement('span');
+      txt.textContent = 'Skip';
+      wrap.appendChild(cb);
+      wrap.appendChild(txt);
+      row.actionCell.appendChild(wrap);
+    });
   }
 
   // --- Smart Form-Filling Engine ---
@@ -517,7 +675,21 @@
       }
     }
 
-    const totalFields = filledGroups + filledSelects + filledTextareas + filledTextInputs;
+    const requiredCheckboxes = Array.from(
+      document.querySelectorAll('input[type="checkbox"][required]:not(:disabled):not(:checked)')
+    );
+    let filledCheckboxes = 0;
+    for (const cb of requiredCheckboxes) {
+      cb.checked = true;
+      dispatchFormEvents(cb, true);
+      if (!cb.checked) {
+        cb.checked = true;
+        dispatchFormEvents(cb, false);
+      }
+      filledCheckboxes++;
+    }
+
+    const totalFields = filledGroups + filledSelects + filledTextareas + filledTextInputs + filledCheckboxes;
     if (totalFields === 0) {
       return { filled: false, reason: 'No fillable survey fields detected on this page.' };
     }
@@ -585,17 +757,29 @@
       'totalSurveys',
       'retryCount',
       'lastAttemptedKey',
-      'maxRetries'
+      'maxRetries',
+      'skippedKeys'
     ]);
 
     if (!state.isRunning) return { status: 'idle' };
 
     try {
+      if (isLoginPage()) {
+        await setStorage({
+          isRunning: false,
+          retryCount: 0,
+          lastAttemptedKey: '',
+          lastError: 'Session expired — please log in again and resume.',
+          statusMessage: 'Paused: Login required.'
+        });
+        return { status: 'login_required' };
+      }
+
       if (isDashboardPage()) {
         // Give dynamic tables a brief moment to settle if needed
         await sleep(600, signal);
 
-        const parsed = parseDashboardSurveys();
+        const parsed = parseDashboardSurveys(state.skippedKeys);
         if (!parsed.found) {
           await setStorage({
             isRunning: false,
@@ -606,6 +790,7 @@
         }
 
         if (parsed.pending.length === 0) {
+          const summary = `Completed ${parsed.completed}/${parsed.total} surveys (${formatTimestamp()})`;
           await setStorage({
             isRunning: false,
             totalSurveys: parsed.total,
@@ -615,7 +800,10 @@
             lastAttemptedKey: '',
             lastError: null,
             currentSurveyTitle: '',
-            statusMessage: `All ${parsed.total} surveys completed!`
+            lastRunSummary: summary,
+            statusMessage: parsed.skippedCount > 0
+              ? `Done! ${parsed.completed}/${parsed.total} completed (${parsed.skippedCount} skipped).`
+              : `All ${parsed.total} surveys completed!`
           });
           return { status: 'completed' };
         }
@@ -810,7 +998,10 @@
       'currentSurveyTitle',
       'statusMessage',
       'lastError'
-    ]).then(renderBadge);
+    ]).then((st) => {
+      renderBadge(st);
+      if (isDashboardPage()) enhanceDashboardUI();
+    });
   });
 
   // --- Auto-Resume on Page Load ---
@@ -821,15 +1012,20 @@
       'totalSurveys',
       'currentSurveyTitle',
       'statusMessage',
-      'lastError'
+      'lastError',
+      'skippedKeys'
     ]);
+
+    if (isDashboardPage()) {
+      await enhanceDashboardUI();
+    }
 
     if (state.isRunning) {
       renderBadge(state);
       await runBatchStep();
     } else if (isDashboardPage()) {
       // Passively sync table stats when user opens the dashboard
-      const parsed = parseDashboardSurveys();
+      const parsed = parseDashboardSurveys(state.skippedKeys);
       if (parsed.found) {
         await setStorage({
           totalSurveys: parsed.total,

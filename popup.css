@@ -183,6 +183,12 @@ h1 {
   word-break: break-word;
 }
 
+.history-text {
+  margin-top: 3px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
 .error-box {
   margin-top: 7px;
   padding: 7px 9px;

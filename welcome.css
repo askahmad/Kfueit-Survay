@@ -125,6 +125,16 @@ body {
   filter: brightness(1.1);
 }
 
+.btn-share {
+  background: #e2e8f0;
+  color: #0f172a;
+  padding: 9px 14px;
+}
+
+.btn-share:hover {
+  background: #cbd5e1;
+}
+
 .feedback-box {
   margin-top: 4px;
   background: #f0f9f6;

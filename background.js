@@ -14,6 +14,8 @@ const DEFAULT_STATE = {
   retryCount: 0,
   lastAttemptedKey: '',
   maxRetries: 2,
+  skippedKeys: [],
+  lastRunSummary: '',
   statusMessage: 'Ready',
   lastError: null
 };
