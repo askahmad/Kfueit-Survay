@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KFUEIT Survey Auto-Completer</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <img src="icons/icon48.png" alt="Logo" class="logo" />
+        <div>
+          <h1>KFUEIT Survey</h1>
+          <p class="subtitle">Auto-Completer Pro</p>
+        </div>
+      </div>
+      <span id="statusPill" class="pill pill-idle">Ready</span>
+    </header>
+
+    <div id="contextBanner" class="context-banner context-other">
+      <span id="contextText">Open KFUEIT portal to start</span>
+      <button id="openDashboardBtn" class="context-link" type="button">Open Dashboard ↗</button>
+    </div>
+
+    <section class="card progress-card">
+      <div class="progress-header">
+        <span class="label">Survey Progress</span>
+        <span id="progressCount" class="count">0 / 0</span>
+      </div>
+      <div class="progress-track">
+        <div id="progressBar" class="progress-fill" style="width: 0%"></div>
+      </div>
+      <p id="statusText" class="status-text">Ready to fill surveys.</p>
+      <div id="errorBox" class="error-box hidden">
+        <span id="errorText"></span>
+        <button id="clearErrorBtn" class="error-dismiss" type="button" title="Dismiss">✕</button>
+      </div>
+    </section>
+
+    <section class="card settings-card">
+      <div class="section-title">Rating Profile</div>
+      <div class="chip-grid" id="ratingGroup">
+        <label class="chip-option chip-wide">
+          <input type="radio" name="ratingMode" value="random" checked />
+          <div class="chip-body">
+            <span class="chip-title">Natural Positive Mix <span class="badge-rec">Best</span></span>
+            <span class="chip-desc">Randomly mixes Strongly Agree &amp; Agree</span>
+          </div>
+        </label>
+        <label class="chip-option">
+          <input type="radio" name="ratingMode" value="balanced" />
+          <div class="chip-body">
+            <span class="chip-title">Balanced Mix</span>
+            <span class="chip-desc">85% Positive, 15% Neutral</span>
+          </div>
+        </label>
+        <label class="chip-option">
+          <input type="radio" name="ratingMode" value="best" />
+          <div class="chip-body">
+            <span class="chip-title">Strongly Agree</span>
+            <span class="chip-desc">Always Index 0</span>
+          </div>
+        </label>
+        <label class="chip-option">
+          <input type="radio" name="ratingMode" value="good" />
+          <div class="chip-body">
+            <span class="chip-title">Agree Only</span>
+            <span class="chip-desc">Always Index 1</span>
+          </div>
+        </label>
+        <label class="chip-option">
+          <input type="radio" name="ratingMode" value="neutral" />
+          <div class="chip-body">
+            <span class="chip-title">Neutral / Avg</span>
+            <span class="chip-desc">Always Index 2</span>
+          </div>
+        </label>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="section-title">Review / Comment Style</div>
+      <div class="chip-grid" id="commentGroup">
+        <label class="chip-option">
+          <input type="radio" name="commentMode" value="smart" checked />
+          <div class="chip-body">
+            <span class="chip-title">Smart Context</span>
+            <span class="chip-desc">Auto-matched feedback</span>
+          </div>
+        </label>
+        <label class="chip-option">
+          <input type="radio" name="commentMode" value="short" />
+          <div class="chip-body">
+            <span class="chip-title">Short &amp; Crisp</span>
+            <span class="chip-desc">3–5 word reviews</span>
+          </div>
+        </label>
+        <label class="chip-option">
+          <input type="radio" name="commentMode" value="custom" />
+          <div class="chip-body">
+            <span class="chip-title">Custom Text</span>
+            <span class="chip-desc">Write your own</span>
+          </div>
+        </label>
+        <label class="chip-option">
+          <input type="radio" name="commentMode" value="none" />
+          <div class="chip-body">
+            <span class="chip-title">Skip Comments</span>
+            <span class="chip-desc">Leave boxes empty</span>
+          </div>
+        </label>
+      </div>
+
+      <div id="customCommentWrap" class="custom-comment-wrap hidden">
+        <textarea
+          id="customCommentInput"
+          rows="2"
+          placeholder="Type your custom review/comment (e.g., Great course and helpful instructor.)"
+        ></textarea>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="control-row">
+        <div class="control-label">
+          <span>Submit Delay</span>
+          <span id="delayValue" class="value-badge">2.0s</span>
+        </div>
+        <input
+          id="submitDelay"
+          type="range"
+          min="1000"
+          max="4000"
+          step="250"
+          value="2000"
+          class="slider"
+        />
+      </div>
+
+      <label class="toggle-row" for="autoSubmitToggle">
+        <div>
+          <span class="toggle-title">Auto-submit in Single Mode</span>
+          <span class="toggle-desc">Turn off to review before submitting</span>
+        </div>
+        <input id="autoSubmitToggle" type="checkbox" checked />
+        <span class="toggle-switch"></span>
+      </label>
+    </section>
+
+    <section class="actions">
+      <button id="fillSingleBtn" class="btn btn-secondary" type="button">
+        Fill Current Survey (Mode A)
+      </button>
+      <button id="startBatchBtn" class="btn btn-primary" type="button">
+        Auto-Complete All Pending (Mode B)
+      </button>
+      <button id="stopBtn" class="btn btn-danger hidden" type="button">
+        Stop Automation
+      </button>
+    </section>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
