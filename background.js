@@ -18,13 +18,17 @@ const DEFAULT_STATE = {
   lastError: null
 };
 
-chrome.runtime.onInstalled.addListener(async () => {
+chrome.runtime.onInstalled.addListener(async (details) => {
   const existing = await chrome.storage.local.get(Object.keys(DEFAULT_STATE));
   const merged = { ...DEFAULT_STATE, ...existing };
   // Never auto-resume a stale batch run after extension install/reload
   merged.isRunning = false;
   await chrome.storage.local.set(merged);
   updateActionBadge(merged);
+
+  if (details.reason === 'install') {
+    chrome.tabs.create({ url: chrome.runtime.getURL('welcome.html') });
+  }
 });
 
 chrome.storage.onChanged.addListener((changes, areaName) => {

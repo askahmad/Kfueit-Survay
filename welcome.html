@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Welcome — KFUEIT Survey Auto-Completer</title>
+  <link rel="stylesheet" href="welcome.css" />
+</head>
+<body>
+  <main class="page">
+    <section class="card">
+      <div class="photo-col">
+        <img
+          src="icons/founder.jpg"
+          alt="Muhammad Ahmad"
+          class="founder-photo"
+        />
+      </div>
+
+      <div class="content-col">
+        <span class="badge">Extension Installed Successfully</span>
+
+        <h1 class="title">KFUEIT Survey<br />Auto-Completer</h1>
+
+        <p class="desc">
+          Thanks for installing! This extension is built for KFUEIT students to save time and avoid repetitive survey filling.
+        </p>
+
+        <p class="desc">
+          Go to <strong>My KFUEIT → Surveys</strong>, pick your <strong>Rating Profile</strong> &amp; <strong>Comment Style</strong>, and click <strong>Auto-Complete All (Mode B)</strong> to finish pending surveys in seconds.
+        </p>
+
+        <p class="tagline">Community work for students, with care.</p>
+
+        <div class="cta-row">
+          <a
+            href="https://my.kfueit.edu.pk/dashboard/student/surveys/links"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-portal"
+          >
+            Open My KFUEIT Surveys ↗
+          </a>
+        </div>
+
+        <form id="feedbackForm" class="feedback-box">
+          <div class="feedback-title">Send Message Anonymously</div>
+          <input
+            id="senderName"
+            type="text"
+            class="input"
+            placeholder="Name (optional): e.g. A grateful student"
+            maxlength="60"
+          />
+          <textarea
+            id="senderMessage"
+            class="textarea"
+            rows="3"
+            placeholder="Example: Bhai aap ne semester ke saare surveys seconds mein solve kar diye. Allah khush rakhe legend."
+            maxlength="500"
+          ></textarea>
+          <div class="form-footer">
+            <button id="sendBtn" type="submit" class="btn btn-send">
+              Send anonymously
+            </button>
+            <span id="formStatus" class="form-status"></span>
+          </div>
+          <p class="form-note">
+            Name is optional. Built by
+            <a
+              href="https://muhammadahmd.vercel.app"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="author-link"
+            >Muhammad Ahmad ↗</a>
+          </p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script src="welcome.js"></script>
+</body>
+</html>
