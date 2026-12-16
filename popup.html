@@ -150,16 +150,28 @@
     </section>
 
     <section class="actions">
-      <button id="fillSingleBtn" class="btn btn-secondary" type="button">
-        Fill Current Survey (Mode A)
-      </button>
-      <button id="startBatchBtn" class="btn btn-primary" type="button">
-        Auto-Complete All Pending (Mode B)
-      </button>
+      <div class="action-row">
+        <button id="fillSingleBtn" class="btn btn-secondary" type="button">
+          Fill Current (Mode A)
+        </button>
+        <button id="startBatchBtn" class="btn btn-primary" type="button">
+          Auto-Complete All (Mode B)
+        </button>
+      </div>
       <button id="stopBtn" class="btn btn-danger hidden" type="button">
         Stop Automation
       </button>
     </section>
+
+    <footer class="footer">
+      <span>Developed by</span>
+      <a
+        href="https://muhammadahmd.vercel.app"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="author-link"
+      >Muhammad Ahmad ↗</a>
+    </footer>
   </div>
 
   <script src="popup.js"></script>
