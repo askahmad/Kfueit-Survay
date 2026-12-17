@@ -16,6 +16,7 @@ const DEFAULT_STATE = {
   maxRetries: 2,
   skippedKeys: [],
   lastRunSummary: '',
+  showOnboardingTip: false,
   statusMessage: 'Ready',
   lastError: null
 };
@@ -25,6 +26,9 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   const merged = { ...DEFAULT_STATE, ...existing };
   // Never auto-resume a stale batch run after extension install/reload
   merged.isRunning = false;
+  if (details.reason === 'install') {
+    merged.showOnboardingTip = true;
+  }
   await chrome.storage.local.set(merged);
   updateActionBadge(merged);
 
@@ -59,6 +63,12 @@ function updateActionBadge(state) {
   if (state.totalSurveys > 0 && state.pendingCount === 0) {
     chrome.action.setBadgeText({ text: 'DONE' });
     chrome.action.setBadgeBackgroundColor({ color: '#059669' });
+    return;
+  }
+
+  if (state.showOnboardingTip) {
+    chrome.action.setBadgeText({ text: 'TIP' });
+    chrome.action.setBadgeBackgroundColor({ color: '#10b981' });
     return;
   }
 

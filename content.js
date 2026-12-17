@@ -300,6 +300,110 @@
     badgeShadow = null;
   }
 
+  // --- Centered Completion Dialog (Shadow DOM) ---
+  function showCompletionModal(completed, total, skippedCount = 0) {
+    const existing = document.getElementById('kfueit-completion-modal-host');
+    if (existing) existing.remove();
+
+    const host = document.createElement('div');
+    host.id = 'kfueit-completion-modal-host';
+    const shadow = host.attachShadow({ mode: 'open' });
+
+    const subtitle = skippedCount > 0
+      ? `${completed} of ${total} surveys completed (${skippedCount} skipped).`
+      : total > 0
+        ? `All ${total} surveys completed successfully!`
+        : 'All surveys are already completed!';
+
+    shadow.innerHTML = `
+      <style>
+        .overlay {
+          position: fixed;
+          inset: 0;
+          z-index: 2147483647;
+          background: rgba(9, 14, 28, 0.72);
+          backdrop-filter: blur(6px);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 20px;
+          font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+          animation: fadeIn 0.2s ease;
+        }
+        @keyframes fadeIn {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+        .dialog {
+          background: #111827;
+          color: #f8fafc;
+          border: 1.5px solid rgba(16, 185, 129, 0.55);
+          border-radius: 18px;
+          padding: 28px 26px;
+          max-width: 400px;
+          width: 100%;
+          text-align: center;
+          box-shadow: 0 24px 55px -12px rgba(0, 0, 0, 0.65);
+        }
+        .icon-circle {
+          width: 58px;
+          height: 58px;
+          margin: 0 auto 14px;
+          border-radius: 50%;
+          background: rgba(16, 185, 129, 0.16);
+          border: 2px solid #10b981;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 28px;
+          color: #34d399;
+        }
+        h2 {
+          margin: 0 0 8px;
+          font-size: 21px;
+          font-weight: 700;
+          color: #f8fafc;
+        }
+        p {
+          margin: 0 0 20px;
+          font-size: 14px;
+          line-height: 1.45;
+          color: #94a3b8;
+        }
+        .ok-btn {
+          background: linear-gradient(135deg, #10b981, #059669);
+          color: #ffffff;
+          border: none;
+          border-radius: 10px;
+          padding: 10px 26px;
+          font-size: 14px;
+          font-weight: 600;
+          cursor: pointer;
+          transition: filter 0.15s ease;
+        }
+        .ok-btn:hover {
+          filter: brightness(1.08);
+        }
+      </style>
+      <div class="overlay" id="overlay">
+        <div class="dialog" role="dialog" aria-modal="true">
+          <div class="icon-circle">✓</div>
+          <h2>All Surveys Completed</h2>
+          <p>${subtitle}</p>
+          <button class="ok-btn" id="closeModalBtn" type="button">Done</button>
+        </div>
+      </div>
+    `;
+
+    const close = () => host.remove();
+    shadow.getElementById('closeModalBtn').addEventListener('click', close);
+    shadow.getElementById('overlay').addEventListener('click', (e) => {
+      if (e.target.id === 'overlay') close();
+    });
+
+    document.documentElement.appendChild(host);
+  }
+
   function renderBadge(state) {
     const shouldShow =
       state.isRunning ||
@@ -517,6 +621,17 @@
             color: #fecaca;
             border: 1px solid rgba(239, 68, 68, 0.45);
           }
+          .btn-settings {
+            background: rgba(148, 163, 184, 0.16);
+            color: #e2e8f0;
+            border: 1px solid rgba(148, 163, 184, 0.3);
+          }
+          .tip-note {
+            width: 100%;
+            font-size: 11.5px;
+            color: #94a3b8;
+            margin-top: 2px;
+          }
           .hidden { display: none; }
         </style>
         <div class="bar">
@@ -525,11 +640,20 @@
             <span class="pill" id="barCount">0 pending</span>
           </div>
           <div class="btns">
+            <button class="btn btn-settings" id="barSettingsBtn" type="button" title="Click the extension icon in your top-right Chrome toolbar to change settings">⚙️ Settings</button>
             <button class="btn btn-start" id="barStartBtn" type="button">⚡ Auto-Complete Pending</button>
             <button class="btn btn-stop hidden" id="barStopBtn" type="button">Stop</button>
           </div>
+          <div class="tip-note hidden" id="barTipNote">
+            Tip: Click the <strong>KFUEIT Survey</strong> icon in the top-right Chrome toolbar (🧩) to change Rating Profile, Comment Style &amp; Delay.
+          </div>
         </div>
       `;
+
+      shadow.getElementById('barSettingsBtn').addEventListener('click', () => {
+        const note = shadow.getElementById('barTipNote');
+        note.classList.toggle('hidden');
+      });
 
       shadow.getElementById('barStartBtn').addEventListener('click', async () => {
         await chrome.runtime.sendMessage({ type: 'START_BATCH' });
@@ -781,6 +905,30 @@
 
         const parsed = parseDashboardSurveys(state.skippedKeys);
         if (!parsed.found) {
+          const bodyText = (document.body?.innerText || '').toLowerCase();
+          const looksCompleted =
+            (state.completedCount || 0) > 0 ||
+            /no\s+(pending\s+)?surveys|all\s+surveys\s+completed|no\s+records/i.test(bodyText);
+
+          if (looksCompleted) {
+            const doneTotal = state.totalSurveys || state.completedCount || 0;
+            const summary = doneTotal > 0
+              ? `Completed ${doneTotal}/${doneTotal} surveys (${formatTimestamp()})`
+              : `All surveys completed (${formatTimestamp()})`;
+            await setStorage({
+              isRunning: false,
+              pendingCount: 0,
+              retryCount: 0,
+              lastAttemptedKey: '',
+              lastError: null,
+              currentSurveyTitle: '',
+              lastRunSummary: summary,
+              statusMessage: 'All surveys completed!'
+            });
+            showCompletionModal(doneTotal, doneTotal, 0);
+            return { status: 'completed' };
+          }
+
           await setStorage({
             isRunning: false,
             lastError: 'Could not detect the surveys table on this page.',
@@ -805,6 +953,7 @@
               ? `Done! ${parsed.completed}/${parsed.total} completed (${parsed.skippedCount} skipped).`
               : `All ${parsed.total} surveys completed!`
           });
+          showCompletionModal(parsed.completed, parsed.total, parsed.skippedCount);
           return { status: 'completed' };
         }
 

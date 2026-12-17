@@ -119,6 +119,9 @@ function renderState(state, pageContext = 'other') {
 async function loadState() {
   const res = await chrome.runtime.sendMessage({ type: 'GET_STATE' });
   if (res?.ok) {
+    if (res.state?.showOnboardingTip) {
+      chrome.storage.local.set({ showOnboardingTip: false });
+    }
     renderState(res.state, res.pageContext);
   }
 }
