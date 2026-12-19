@@ -15,6 +15,7 @@ const DEFAULT_STATE = {
   lastAttemptedKey: '',
   maxRetries: 2,
   skippedKeys: [],
+  batchStartTime: 0,
   lastRunSummary: '',
   showOnboardingTip: false,
   statusMessage: 'Ready',
@@ -148,6 +149,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             lastAttemptedKey: '',
             lastError: null,
             currentSurveyTitle: '',
+            batchStartTime: Date.now(),
             statusMessage: 'Starting batch automation...'
           });
 

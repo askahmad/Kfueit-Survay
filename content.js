@@ -4,6 +4,7 @@
 
   const DASHBOARD_URL = 'https://my.kfueit.edu.pk/dashboard/student/surveys/links';
   const DASHBOARD_PATH = '/dashboard/student/surveys/links';
+  const REVIEW_URL = 'https://chromewebstore.google.com/detail/kfueit-survey-auto-comple/ooibkphkdfmiebpbllnijjggncblohnk/reviews';
   const MAX_RETRIES = 2;
 
   const FEEDBACK_POOL = [
@@ -123,6 +124,15 @@
     );
   }
 
+  function formatDuration(ms) {
+    if (!ms || ms < 0) return 'a few seconds';
+    const totalSec = Math.max(1, Math.round(ms / 1000));
+    if (totalSec < 60) return `${totalSec}s`;
+    const mins = Math.floor(totalSec / 60);
+    const secs = totalSec % 60;
+    return secs > 0 ? `${mins}m ${secs}s` : `${mins}m`;
+  }
+
   function formatTimestamp() {
     return new Date().toLocaleString(undefined, {
       month: 'short',
@@ -215,7 +225,7 @@
           box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.45);
           font-size: 13px;
           line-height: 1.35;
-          max-width: 360px;
+          max-width: 480px;
         }
         .dot {
           width: 9px;
@@ -301,7 +311,7 @@
   }
 
   // --- Centered Completion Dialog (Shadow DOM) ---
-  function showCompletionModal(completed, total, skippedCount = 0) {
+  function showCompletionModal(completed, total, skippedCount = 0, durationText = '') {
     const existing = document.getElementById('kfueit-completion-modal-host');
     if (existing) existing.remove();
 
@@ -309,11 +319,12 @@
     host.id = 'kfueit-completion-modal-host';
     const shadow = host.attachShadow({ mode: 'open' });
 
+    const timePart = durationText ? ` in <strong>${durationText}</strong>` : '';
     const subtitle = skippedCount > 0
-      ? `${completed} of ${total} surveys completed (${skippedCount} skipped).`
+      ? `Total <strong>${total}</strong> surveys — <strong>${completed}</strong> completed &amp; saved${timePart} (${skippedCount} skipped).`
       : total > 0
-        ? `All ${total} surveys completed successfully!`
-        : 'All surveys are already completed!';
+        ? `Total <strong>${total}</strong> surveys completed &amp; saved${timePart}!`
+        : `All surveys are already completed${timePart}!`;
 
     shadow.innerHTML = `
       <style>
@@ -340,7 +351,7 @@
           border: 1.5px solid rgba(16, 185, 129, 0.55);
           border-radius: 18px;
           padding: 28px 26px;
-          max-width: 400px;
+          max-width: 440px;
           width: 100%;
           text-align: center;
           box-shadow: 0 24px 55px -12px rgba(0, 0, 0, 0.65);
@@ -367,16 +378,25 @@
         p {
           margin: 0 0 20px;
           font-size: 14px;
-          line-height: 1.45;
+          line-height: 1.5;
           color: #94a3b8;
+        }
+        p strong {
+          color: #f8fafc;
+        }
+        .btn-row {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: center;
+          gap: 10px;
         }
         .ok-btn {
           background: linear-gradient(135deg, #10b981, #059669);
           color: #ffffff;
           border: none;
           border-radius: 10px;
-          padding: 10px 26px;
-          font-size: 14px;
+          padding: 10px 22px;
+          font-size: 13.5px;
           font-weight: 600;
           cursor: pointer;
           transition: filter 0.15s ease;
@@ -384,13 +404,31 @@
         .ok-btn:hover {
           filter: brightness(1.08);
         }
+        .review-btn {
+          background: #1e293b;
+          color: #fbbf24;
+          border: 1px solid rgba(251, 191, 36, 0.4);
+          border-radius: 10px;
+          padding: 10px 18px;
+          font-size: 13.5px;
+          font-weight: 600;
+          text-decoration: none;
+          cursor: pointer;
+          transition: background 0.15s ease;
+        }
+        .review-btn:hover {
+          background: #283548;
+        }
       </style>
       <div class="overlay" id="overlay">
         <div class="dialog" role="dialog" aria-modal="true">
           <div class="icon-circle">✓</div>
           <h2>All Surveys Completed</h2>
           <p>${subtitle}</p>
-          <button class="ok-btn" id="closeModalBtn" type="button">Done</button>
+          <div class="btn-row">
+            <a class="review-btn" href="${REVIEW_URL}" target="_blank" rel="noopener noreferrer">★ Leave a Review ↗</a>
+            <button class="ok-btn" id="closeModalBtn" type="button">Done</button>
+          </div>
         </div>
       </div>
     `;
@@ -429,7 +467,7 @@
       btn.className = 'btn dismiss';
     } else if (state.isRunning) {
       const progress = state.totalSurveys > 0
-        ? `Processing ${Math.min(state.completedCount + 1, state.totalSurveys)}/${state.totalSurveys}...`
+        ? `Completed ${state.completedCount}/${state.totalSurveys} • Running...`
         : (state.statusMessage || 'Running...');
       text.textContent = `KFUEIT Auto-Filler: ${progress}`;
       text.title = state.currentSurveyTitle || progress;
@@ -882,7 +920,8 @@
       'retryCount',
       'lastAttemptedKey',
       'maxRetries',
-      'skippedKeys'
+      'skippedKeys',
+      'batchStartTime'
     ]);
 
     if (!state.isRunning) return { status: 'idle' };
@@ -912,8 +951,9 @@
 
           if (looksCompleted) {
             const doneTotal = state.totalSurveys || state.completedCount || 0;
+            const dur = state.batchStartTime ? formatDuration(Date.now() - state.batchStartTime) : '';
             const summary = doneTotal > 0
-              ? `Completed ${doneTotal}/${doneTotal} surveys (${formatTimestamp()})`
+              ? `Completed ${doneTotal}/${doneTotal} surveys${dur ? ` in ${dur}` : ''} (${formatTimestamp()})`
               : `All surveys completed (${formatTimestamp()})`;
             await setStorage({
               isRunning: false,
@@ -923,9 +963,9 @@
               lastError: null,
               currentSurveyTitle: '',
               lastRunSummary: summary,
-              statusMessage: 'All surveys completed!'
+              statusMessage: dur ? `All ${doneTotal} surveys saved in ${dur}!` : 'All surveys completed!'
             });
-            showCompletionModal(doneTotal, doneTotal, 0);
+            showCompletionModal(doneTotal, doneTotal, 0, dur);
             return { status: 'completed' };
           }
 
@@ -938,7 +978,8 @@
         }
 
         if (parsed.pending.length === 0) {
-          const summary = `Completed ${parsed.completed}/${parsed.total} surveys (${formatTimestamp()})`;
+          const dur = state.batchStartTime ? formatDuration(Date.now() - state.batchStartTime) : '';
+          const summary = `Completed ${parsed.completed}/${parsed.total} surveys${dur ? ` in ${dur}` : ''} (${formatTimestamp()})`;
           await setStorage({
             isRunning: false,
             totalSurveys: parsed.total,
@@ -951,9 +992,11 @@
             lastRunSummary: summary,
             statusMessage: parsed.skippedCount > 0
               ? `Done! ${parsed.completed}/${parsed.total} completed (${parsed.skippedCount} skipped).`
-              : `All ${parsed.total} surveys completed!`
+              : dur
+                ? `All ${parsed.total} surveys saved in ${dur}!`
+                : `All ${parsed.total} surveys completed!`
           });
-          showCompletionModal(parsed.completed, parsed.total, parsed.skippedCount);
+          showCompletionModal(parsed.completed, parsed.total, parsed.skippedCount, dur);
           return { status: 'completed' };
         }
 
