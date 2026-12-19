@@ -1,6 +1,5 @@
-const STORE_URL = 'https://chromewebstore.google.com/detail/ooibkphkdfmiebpbllnijjggncblohnk';
-// Optional: paste your Formspree or serverless endpoint URL below to receive anonymous messages remotely
-const FEEDBACK_ENDPOINT = '';
+const STORE_URL = 'https://chromewebstore.google.com/detail/kfueit-survey-auto-comple/ooibkphkdfmiebpbllnijjggncblohnk';
+const FEEDBACK_ENDPOINT = 'https://formsubmit.co/ajax/ahmadkha8143@gmail.com';
 
 const feedbackForm = document.getElementById('feedbackForm');
 const senderNameInput = document.getElementById('senderName');
@@ -40,7 +39,13 @@ feedbackForm.addEventListener('submit', async (e) => {
       const res = await fetch(FEEDBACK_ENDPOINT, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ name, message, source: 'kfueit-survey-auto-completer' })
+        body: JSON.stringify({
+          name,
+          message,
+          _subject: 'New Review — KFUEIT Survey Auto-Completer',
+          _captcha: 'false',
+          source: 'kfueit-survey-auto-completer'
+        })
       });
       if (!res.ok) throw new Error('Network error');
     } else {
